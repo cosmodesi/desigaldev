@@ -613,6 +613,9 @@ def mex(input_table: Table, snr: int | float = 3, mstar_catname: Literal['FASTSP
         and :math:`x = \log_10(M_*)`
 
     Notes:
+        In addition to the diagnostic by [Jun14]_ we apply a redshift correction to the stellar masses as defined in
+        [Arn25]_.
+
         If using these diagnostic functions please ref the appropriate references given below.
 
         If using DESI please reference Summary_ref_2023 and the appropriate emission line catalog
@@ -632,6 +635,7 @@ def mex(input_table: Table, snr: int | float = 3, mstar_catname: Literal['FASTSP
         ``mex_avail``, ``mex_agn``, ``mex_sf``, ``mex_interm``.
 
     .. [Jun14] 2014ApJ...788...88J
+    .. [Arn25] 2025MNRAS.542.2245A
     """
 
     # Mask for zero fluxes
@@ -655,6 +659,10 @@ def mex(input_table: Table, snr: int | float = 3, mstar_catname: Literal['FASTSP
     # Define variables for equations 1 & 2
     x = input_table[f'LOGMSTAR_{mstar_catname}']
     y = np.log10(input_table['OIII_5007_FLUX'] / input_table['HBETA_FLUX'])
+
+    # Apply the redshift correction from Arnudova+25 to the selection
+    z = input_table['Z']
+    x -= 1 - np.exp(-1.2 * z)
 
     # upper MEx
     a0, a1, a2, a3 = 410.24, -109.333, 9.71731, -0.288244
