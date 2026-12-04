@@ -8,7 +8,7 @@ notebook and provides parallelized computation abilities in constructing the fin
 """
 import re
 import sys
-from itertools import batched
+from typing import Literal
 
 import numpy as np
 import yaml
@@ -18,15 +18,18 @@ sys.path.append('/global/homes/b/bfloyd/agngal_dr2')
 import argparse
 import multiprocessing as mp
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, field, InitVar
 
 import fitsio
 from astropy.io import fits
 from astropy.table import Table, hstack, join, vstack
+from astropy.cosmology import Cosmology, Planck18, WMAP7
 from desiutil.annotate import annotate_fits, load_yml_units
 from desiutil.log import get_logger
 
 from AgnCats.py import set_agn_masksDESI as agn_masks
+from AgnCats.py.nano_cosmoprimo import FastTabulatedDESI, DesiFiducial
+from AgnCats.py.util import little_h_conversion
 
 logger = get_logger(level='INFO')
 
@@ -55,6 +58,16 @@ class SpecProdInfo:
     cigale: str | None = None
     cigale_cols: list[str] | None = None
     fast_spec_specphot_cols: list[str] | None = None
+    fast_spec_cosmo: FastTabulatedDESI = field(default_factory=FastTabulatedDESI)
+    fast_phot_cosmo: FastTabulatedDESI = field(default_factory=FastTabulatedDESI)
+    cigale_cosmo: Cosmology = field(init=False)
+    cigale_cosmo_type: InitVar[Literal['WMAP7', 'Planck18', 'DESI_fiducial']]
+
+    def __post_init__(self, cigale_cosmo_type):
+        # CIGALE has used different cosmologies depending on the data release. Using the `cigale_cosmo_type`
+        # initialization variable we will set the cosmology class appropriately.
+        cigale_cosmologies = {'WMAP7': WMAP7, 'Planck18': Planck18, 'DESI_fiducial': DesiFiducial}
+        self.cigale_cosmo = cigale_cosmologies[cigale_cosmo_type]
 
 
 def read_config(config_path: Path | str) -> dict[str, dict[str, SpecProdInfo]]:
@@ -143,7 +156,6 @@ def read_input_catalogs(specprod_info: SpecProdInfo) -> Table:
             - If the merged FastSpecFit + QSO-Maker + Redshift catalog contains non-"TGT" object types.
 
         OSError: On failure to open an input catalog file.
-
     """
 
     # Dummy assignments to protect against an extremely unlikely edge case
@@ -239,6 +251,44 @@ def read_input_catalogs(specprod_info: SpecProdInfo) -> Table:
     return desi_catalog
 
 
+def apply_cosmology_correction_mstar(input_table: Table, specprod_info: SpecProdInfo) -> Table:
+    """Normalizes the cosmologies used to compute the stellar masses in the parent input catalogs to the DESI fiducial
+    cosmology
+
+    Args:
+        input_table:
+            Table containing stellar mass measurements.
+        specprod_info:
+            Data class with information about the targeted data release. Must include information about the cosmologies
+            used for each of the relevant parent input catalogs.
+
+    Returns:
+        Table with stellar masses normalized to the same cosmology.
+    """
+
+    # Define the cosmologies from the input catalogs
+    fastspec_cosmo = specprod_info.fast_spec_cosmo
+    fastphot_cosmo = specprod_info.fast_phot_cosmo
+    cigale_cosmo = specprod_info.cigale_cosmo
+
+    # Extract the relevant columns from the table
+    z = input_table['Z']
+    fastspec_log_mstar = input_table['LOGMSTAR_FASTSPEC']
+    fastphot_log_mstar = input_table['LOGMSTAR_FASTPHOT']
+    cigale_log_mstar = input_table['LOGMSTAR_CIGALE']
+
+    # Normalize all stellar masses to the DESI fiducial cosmology replacing the values in the catalog with the
+    # normalized versions
+    input_table['LOGMSTAR_FASTSPEC'] = fastspec_log_mstar + np.log10(
+        little_h_conversion(z, input_cosmo=fastspec_cosmo, target_cosmo=DesiFiducial))
+    input_table['LOGMSTAR_FASTPHOT'] = fastphot_log_mstar + np.log10(
+        little_h_conversion(z, input_cosmo=fastphot_cosmo, target_cosmo=DesiFiducial))
+    input_table['LOGMSTAR_CIGALE'] = cigale_log_mstar + np.log10(
+        little_h_conversion(z, input_cosmo=cigale_cosmo, target_cosmo=DesiFiducial))
+
+    return input_table
+
+
 def apply_quality_checks(input_table: Table, aon_cut: int | float = 1, mask_value: int | float = 0) -> Table:
     r"""Applies quality checks on the FastSpecFit measurements and applies modifications to the specified table column
     to indicate that given associated measurement from FastSpecFit is not reliable enough to use in AGN/Galaxy
@@ -260,6 +310,9 @@ def apply_quality_checks(input_table: Table, aon_cut: int | float = 1, mask_valu
             Amplitude over Noise cut threshold qualifying a line measurement for use in diagnostics.
         mask_value:
             Value to apply to line ``LINENAME_FLUX_IVAR`` entry if a measurement fails the ``aon_cut`` threshold.
+
+    Returns:
+        Input table with quality checks applied to the LINENAME_FLUX_IVAR columns.
     """
 
     # Get a list of all emission line measurements included in the catalog
@@ -276,7 +329,8 @@ def apply_quality_checks(input_table: Table, aon_cut: int | float = 1, mask_valu
         aon = input_table[f'{line_name}_AMP'] * np.sqrt(input_table[f'{line_name}_CONT_IVAR'])
 
         # Apply the mask for all rows that do not meet the AoN threshold
-        input_table[f'{line_name}_FLUX_IVAR'] = np.where(aon >= aon_cut, input_table[f'{line_name}_FLUX_IVAR'], mask_value)
+        input_table[f'{line_name}_FLUX_IVAR'] = np.where(aon >= aon_cut, input_table[f'{line_name}_FLUX_IVAR'],
+                                                         mask_value)
 
     return input_table
 
@@ -320,9 +374,11 @@ def apply_agngal_class(input_table: Table, agnmask_defs: Path | str) -> Table:
     desi_catalog = agn_masks.update_agntype_whan(desi_catalog, uv_opt_type, snr=emission_line_snr, snr_ew=whan_ew_snr)
     desi_catalog = agn_masks.update_agntype_blue(desi_catalog, uv_opt_type, snr=equivalent_width_snr)
     if 'LOGMSTAR_FASTPHOT' in input_table.colnames:
-        desi_catalog = agn_masks.update_agntype_mex(desi_catalog, uv_opt_type, mstar_catname='FASTPHOT', snr=emission_line_snr)
+        desi_catalog = agn_masks.update_agntype_mex(desi_catalog, uv_opt_type, mstar_catname='FASTPHOT',
+                                                    snr=emission_line_snr)
     if 'LOGMSTAR_CIGALE' in input_table.colnames:
-        desi_catalog = agn_masks.update_agntype_mex(desi_catalog, uv_opt_type, mstar_catname='CIGALE', snr=emission_line_snr)
+        desi_catalog = agn_masks.update_agntype_mex(desi_catalog, uv_opt_type, mstar_catname='CIGALE',
+                                                    snr=emission_line_snr)
     desi_catalog = agn_masks.update_agntype_kex(desi_catalog, uv_opt_type, snr=emission_line_snr)
     # desi_catalog = agn_masks.update_agntype_heii(desi_catalog, uv_opt_type, snr=emission_line_snr)  # BF: Deactivating until further investigation can be done on this.
     desi_catalog = agn_masks.update_agntype_nev(desi_catalog, uv_opt_type, snr=emission_line_snr)
@@ -349,7 +405,6 @@ def output_processing(input_table: Table, output_filename: str, specprod_info: S
         specprod_info:
             Data class with all information needed for targeted data release. Must include the output column lists and
             the paths to the unit definitions.
-
     """
 
     # Create the FITS HDU list structure and write out file
