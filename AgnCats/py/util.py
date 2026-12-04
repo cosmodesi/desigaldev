@@ -8,8 +8,12 @@ from pathlib import Path
 
 import fitsio
 import numpy as np
+from astropy.cosmology import FlatLambdaCDM, Cosmology
 from astropy.table import Table, hstack, vstack
+from astropy.units import Quantity
 from numpy.typing import NDArray
+
+from AgnCats.py.nano_cosmoprimo import FastTabulatedDESI
 
 
 def plot_nii_bpt_lines(x_axes: NDArray[float]) -> tuple[NDArray[float], NDArray[float], NDArray[float]]:
@@ -121,3 +125,37 @@ def read_catalogs(catalog_dir: Path | str, ext1_cols: list[str], ext2_cols: list
     agngal = vstack(agngal)
 
     return agngal
+
+def little_h_conversion(z: float | Table | NDArray, /,
+                        input_cosmo: FastTabulatedDESI | FlatLambdaCDM | Cosmology,
+                        target_cosmo: Cosmology | FlatLambdaCDM) -> float | NDArray:
+    r"""Provides conversion factor needed to convert little-h quantities from one cosmology to a target cosmology.
+
+    In practice, this uses the ratio of luminosity distances at the given redshift to compute the needed conversion
+    factor for :math:`h^{-1}` quantities like stellar mass.
+
+    .. math::
+
+        M_{*, \mathrm{new}} = M_{*, \mathrm{old}} \left( \frac{d_{L, \mathrm{new}}(z)}{d_{L, \mathrm{old}}(z)} \right)^2
+
+    Args:
+        z:
+            Column of redshifts to compute the needed little-h factor.
+        input_cosmo:
+            Input cosmology for which the quantity we wish to convert is defined in. This must be a cosmology object
+            with the method ``luminosity_distance`` available. This should typically be either a ``TabulatedDESI`` or
+            an Astropy ``FlatLambdaCDM`` object.
+        target_cosmo:
+            Target cosmology for which we wish to redefine the little-h quantity into. This must be an Astropy
+            ``FlatLambdaCDM`` object with the ``luminosity_distance`` method available.
+
+    Returns:
+        Array of conversion factors to convert the little-h quantities between.
+    """
+
+    h_correction = (target_cosmo.luminosity_distance(z) / input_cosmo.luminosity_distance(z)) ** 2
+
+    if isinstance(h_correction, Quantity):
+        h_correction = h_correction.value
+
+    return h_correction
