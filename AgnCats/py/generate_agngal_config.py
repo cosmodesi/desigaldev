@@ -17,7 +17,7 @@ import yaml
 DESI_ROOT_RO = os.getenv('DESI_ROOT_READONLY', None)
 DESI_ROOT = os.getenv('DESI_ROOT', None)
 
-def generate_config(specprod_info: dict[str, Path | list[str]], universal_info: dict[str, str | list[str]],
+def generate_config(specprod_info: dict[str, str | Path | list[str]], universal_info: dict[str, str | list[str]],
                         config_file_name: Path, specprod_name: str):
     """Processes the suite of catalogs into configuration structures.
 
@@ -132,8 +132,16 @@ fuji_info = {
 
     # FastSpecFit catalog
     # 'fast_spec': f'{DESI_ROOT_RO}/spectro/fastspecfit/fuji/v3.2/catalogs/fastspec-fuji.fits',
-    'fast_spec_dir': Path(f'{DESI_ROOT_RO}/public/edr/vac/edr/fastspecfit/fuji/v3.2/catalogs/'),
+    'fast_spec_dir': Path(f'{DESI_ROOT_RO}/public/edr/vac/edr/fastspecfit/fuji/v3.2/catalogs'),
     'fast_spec_data_cols': ['LOGMSTAR',  'RCHI2', 'RCHI2_LINE', 'RCHI2_CONT', 'RCHI2_PHOT'],
+
+    # FastPhot catalog
+    'fast_phot_dir': Path(f'{DESI_ROOT_RO}/public/edr/vac/edr/fastspecfit/fuji/v3.2/catalogs'),
+    'fast_phot_data_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGMSTAR', 'LOGMSTAR_IVAR', 'RCHI2_PHOT'],
+
+    # CIGALE catalog
+    'cigale_dir': Path(f'{DESI_ROOT_RO}/science/gqp/agncatalog/edr/input_catalogs/cigale'),
+    'cigale_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGM', 'LOGM_ERR', 'AGNFRAC', 'CHI2', 'FLAG_MASSPDF'],
 
     # Redshift catalog
     # 'zcat': f'{DESI_ROOT_RO}/public/edr/vac/edr/zcat/fuji/v1.0/zall-pix-edr-vac.fits',
@@ -153,7 +161,10 @@ fuji_info = {
                          'DESI_TARGET', 'SCND_TARGET', 'BGS_TARGET', 'CMX_TARGET',
                          'SV1_DESI_TARGET', 'SV2_DESI_TARGET', 'SV3_DESI_TARGET',
                          'SV1_BGS_TARGET', 'SV2_BGS_TARGET', 'SV3_BGS_TARGET',
-                         'SV1_SCND_TARGET', 'SV2_SCND_TARGET', 'SV3_SCND_TARGET']
+                         'SV1_SCND_TARGET', 'SV2_SCND_TARGET', 'SV3_SCND_TARGET'],
+
+    # Set cosmology used for CIGALE
+    'cigale_cosmo_type': 'WMAP7'
 }
 
 # DR1
@@ -162,12 +173,12 @@ iron_info = {
     'qso_maker_dir': Path(f'{DESI_ROOT_RO}/science/gqp/agncatalog/dr1/input_catalogs/qsom'),
 
     # FastSpecFit catalog
-    'fast_spec_dir': Path(f'/pscratch/sd/i/ioannis/fastspecfit/iron-v4.0-fastspec/iron/catalogs'),
+    'fast_spec_dir': Path(f'{DESI_ROOT_RO}/public/dr1/vac/dr1/fastspecfit/iron/v4.0/catalogs'),
     'fast_spec_specphot_cols': ['TARGETID', 'PROGRAM', 'SURVEY', 'LOGMSTAR', 'LOGMSTAR_IVAR',
                                 'RCHI2', 'RCHI2_LINE', 'RCHI2_CONT', 'RCHI2_PHOT'],
 
     # FastPhot Catalog
-    'fast_phot_dir': Path('/pscratch/sd/i/ioannis/fastspecfit/iron-v2.0-fastphot/iron/catalogs'),
+    'fast_phot_dir': Path(f'{DESI_ROOT_RO}/public/dr1/vac/dr1/fastphot/iron/v2.0/catalogs'),
     'fast_phot_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGMSTAR', 'LOGMSTAR_IVAR', 'RCHI2_PHOT'],
 
     # CIGALE catalog
@@ -198,7 +209,10 @@ iron_info = {
     'output_cols_ext2': ['LOGMSTAR_IVAR_FASTSPEC',
                          'LOGMSTAR_FASTPHOT', 'LOGMSTAR_IVAR_FASTPHOT', 'RCHI2_PHOT_FASTPHOT',
                          'LOGMSTAR_CIGALE', 'LOGMSTAR_ERR_CIGALE', 'AGNFRAC_CIGALE', 'CHI2_CIGALE',
-                         'FLAG_MASSPDF_CIGALE']
+                         'FLAG_MASSPDF_CIGALE'],
+
+    # Set cosmology used for CIGALE
+    'cigale_cosmo_type': 'Planck18'
 }
 
 # DR2
@@ -207,13 +221,17 @@ loa_base_info = {
     'qso_maker_dir': Path(f'{DESI_ROOT_RO}/science/gqp/agncatalog/qsomaker/loa'),
 
     # FastSpecFit Catalog
-    'fast_spec_dir': Path(f'/pscratch/sd/i/ioannis/fastspecfit/loa-v2.0-fastspec/loa/catalogs'),
+    'fast_spec_dir': Path(f'{DESI_ROOT_RO}/vac/dr2/fastspecfit/loa/v2.0/catalogs'),
     'fast_spec_specphot_cols': ['TARGETID', 'PROGRAM', 'SURVEY', 'LOGMSTAR', 'LOGMSTAR_IVAR',
                                 'RCHI2', 'RCHI2_LINE', 'RCHI2_CONT', 'RCHI2_PHOT'],
 
     # FastPhot Catalog
-    'fast_phot_dir': Path('/pscratch/sd/i/ioannis/fastspecfit/loa-v2.0-fastphot/loa/catalogs'),
+    'fast_phot_dir': Path(f'{DESI_ROOT_RO}/vac/dr2/fastphot/loa/v2.0/catalogs'),
     'fast_phot_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGMSTAR', 'LOGMSTAR_IVAR', 'RCHI2_PHOT'],
+
+    # CIGALE catalog
+    'cigale_dir': Path(f'{DESI_ROOT_RO}/science/gqp/stellar_masses_sed_cigale_agn/loa/v1.0'),
+    'cigale_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGM', 'LOGM_ERR', 'AGNFRAC', 'CHI2', 'FLAG_MASSPDF'],
 
     # Redshift Catalog
     'zcat_dir': Path(f'{DESI_ROOT_RO}/science/gqp/agncatalog/zpix_nside1/loa/v1'),
@@ -237,7 +255,10 @@ loa_base_info = {
 
     # Output catalog extension 2 column names
     'output_cols_ext2': ['LOGMSTAR_IVAR_FASTSPEC',
-                         'LOGMSTAR_FASTPHOT', 'LOGMSTAR_IVAR_FASTPHOT', 'RCHI2_PHOT_FASTPHOT']
+                         'LOGMSTAR_FASTPHOT', 'LOGMSTAR_IVAR_FASTPHOT', 'RCHI2_PHOT_FASTPHOT'],
+
+    # Set cosmology used for CIGALE
+    'cigale_cosmo_type': 'DESI_fiducial'
 }
 
 all_data_release_info = {
