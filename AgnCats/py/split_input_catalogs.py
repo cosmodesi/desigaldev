@@ -105,11 +105,14 @@ if __name__ == '__main__':
     # Split Fuji
     fuji_qsom = '/dvs_ro/cfs/cdirs/desi/users/edmondc/QSO_catalog/fuji/QSO_cat_fuji_healpix_all_targets_v2.fits'
     fuji_zcat = '/dvs_ro/cfs/cdirs/desi/public/edr/vac/edr/zcat/fuji/v1.0/zall-pix-edr-vac.fits'
+    fuji_cigale = '/dvs_ro/cfs/cdirs/desi/science/gqp/stellar_masses_sed_cigale_agn/fuji/v1.4/FujiPhysProp_AfterBurnerv1.4.fits'
     fuji_qso_outdir = '/global/cfs/cdirs/desi/science/gqp/agncatalog/edr/input_catalogs/qsom'
     fuji_zcat_outdir = '/global/cfs/cdirs/desi/science/gqp/agncatalog/edr/input_catalogs/zcat'
+    fuji_cigale_outdir = '/global/cfs/cdirs/desi/science/gqp/agncatalog/edr/input_catalogs/cigale'
 
-    split_catalogs(fuji_qsom, out_prefix='QSO', out_dir=fuji_qso_outdir, specprod='fuji', version=2)
-    split_catalogs(fuji_zcat, out_prefix='zpix', out_dir=fuji_zcat_outdir, specprod='fuji', version=2)
+    split_catalogs(fuji_qsom, out_prefix='QSO', out_dir=fuji_qso_outdir, out_hdu='QSO_CAT', specprod='fuji', version=2)
+    split_catalogs(fuji_zcat, out_prefix='zpix', out_dir=fuji_zcat_outdir, out_hdu='ZCATALOG', specprod='fuji', version=2)
+    split_catalogs(fuji_cigale, out_prefix='CIGALE', out_dir=fuji_cigale_outdir, out_hdu='DATA', specprod='fuji', version=1.4)
 
     # Split Iron
     iron_qsom = '/dvs_ro/cfs/cdirs/desi/science/gqp/agncatalog/qsomaker/iron/QSO_cat_iron_healpix_all_targets_v1.fits'
