@@ -17,6 +17,15 @@ import yaml
 DESI_ROOT_RO = os.getenv('DESI_ROOT_READONLY', None)
 DESI_ROOT = os.getenv('DESI_ROOT', None)
 
+# Dictionary containing all the possible catalog directory types in specproc_info
+CATALOG_DIR_KEYS: dict[str, str] = {
+    'fast_spec': 'fast_spec_dir',
+    'qso_maker': 'qso_maker_dir',
+    'zcat': 'zcat_dir',
+    'fast_phot': 'fast_phot_dir',
+    'cigale': 'cigale_dir',
+}
+
 def generate_config(specprod_info: dict[str, str | Path | list[str]], universal_info: dict[str, str | list[str]],
                         config_file_name: Path, specprod_name: str):
     """Processes the suite of catalogs into configuration structures.
@@ -70,6 +79,10 @@ def generate_config(specprod_info: dict[str, str | Path | list[str]], universal_
     data_release_info = {survey_program: catalog_paths(cat_paths, specprod_info)
                          for survey_program, cat_paths in all_catalogs_dict.items()}
 
+    # Add any other keys specific to a data release but not a catalog path or columns
+    extra_data_release_info = {label: info for label, info, in specprod_info.items()
+                               if ('dir' not in label) and ('cols' not in label)}
+
     # Extract all data for all the column data common to all survey-program(-healpix) subcatalogs
     all_survey_program_info = {label: info for label, info in specprod_info.items() if 'cols' in label}
 
@@ -80,6 +93,7 @@ def generate_config(specprod_info: dict[str, str | Path | list[str]], universal_
     # To each survey-program(-healpix) subcatalog, union the universal info dictionary.
     data_release_info = {f'{specprod_name}': {survey_program: survey_program_info | all_survey_program_info
                                                               | universal_info | merged_column_lists
+                                                              | extra_data_release_info
                                               for survey_program, survey_program_info in data_release_info.items()}}
 
     # Write the configuration to file
@@ -87,7 +101,7 @@ def generate_config(specprod_info: dict[str, str | Path | list[str]], universal_
         yaml.safe_dump(data_release_info, config_file)
 
 
-def catalog_paths(file_paths: list[Path], specprod_info: dict[str, Path | list[str]]) -> dict[str, str]:
+def catalog_paths(file_paths: list[Path], specprod_info: dict[str, str | Path | list[str]]) -> dict[str, str]:
     """Parse a list of file paths into a dictionary with keys matching the expected dispatch pattern
 
     Args:
@@ -104,21 +118,17 @@ def catalog_paths(file_paths: list[Path], specprod_info: dict[str, Path | list[s
         ValueError: If a path not matching the correct parent directories is found.
     """
 
+    # Reverse lookup: directory -> catalog name, only for directories that are present
+    dir_to_catalog = {Path(specprod_info[dir_key]): catalog
+                      for catalog, dir_key in CATALOG_DIR_KEYS.items()
+                      if specprod_info.get(dir_key) is not None}
+
     file_dict = {}
     for file_path in file_paths:
-        match file_path.parent:
-            case path if path == specprod_info['fast_spec_dir']:
-                file_dict['fast_spec'] = str(file_path)
-            case path if path == specprod_info['qso_maker_dir']:
-                file_dict['qso_maker'] = str(file_path)
-            case path if path == specprod_info['zcat_dir']:
-                file_dict['zcat'] = str(file_path)
-            case path if path == specprod_info['fast_phot_dir']:
-                file_dict['fast_phot'] = str(file_path)
-            case path if path == specprod_info['cigale_dir']:
-                file_dict['cigale'] = str(file_path)
-            case _:
-                raise ValueError(f'Unknown path: {file_path}')
+        catalog = dir_to_catalog.get(file_path.parent)
+        if catalog is None:
+            raise ValueError(f'Unknown path: {file_path}')
+        file_dict[catalog] = str(file_path)
 
     return file_dict
 
@@ -134,10 +144,6 @@ fuji_info = {
     # 'fast_spec': f'{DESI_ROOT_RO}/spectro/fastspecfit/fuji/v3.2/catalogs/fastspec-fuji.fits',
     'fast_spec_dir': Path(f'{DESI_ROOT_RO}/public/edr/vac/edr/fastspecfit/fuji/v3.2/catalogs'),
     'fast_spec_data_cols': ['LOGMSTAR',  'RCHI2', 'RCHI2_LINE', 'RCHI2_CONT', 'RCHI2_PHOT'],
-
-    # FastPhot catalog
-    'fast_phot_dir': Path(f'{DESI_ROOT_RO}/public/edr/vac/edr/fastspecfit/fuji/v3.2/catalogs'),
-    'fast_phot_data_cols': ['TARGETID', 'SURVEY', 'PROGRAM', 'LOGMSTAR', 'LOGMSTAR_IVAR', 'RCHI2_PHOT'],
 
     # CIGALE catalog
     'cigale_dir': Path(f'{DESI_ROOT_RO}/science/gqp/agncatalog/edr/input_catalogs/cigale'),
