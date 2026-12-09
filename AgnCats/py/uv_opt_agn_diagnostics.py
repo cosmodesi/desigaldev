@@ -662,7 +662,7 @@ def mex(input_table: Table, snr: int | float = 3, mstar_catname: Literal['FASTSP
 
     # Apply the redshift correction from Arnudova+25 to the selection
     z = input_table['Z']
-    x -= 1 - np.exp(-1.2 * z)
+    x = x - (1 - np.exp(-1.2 * z))
 
     # upper MEx
     a0, a1, a2, a3 = 410.24, -109.333, 9.71731, -0.288244
