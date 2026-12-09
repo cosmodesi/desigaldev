@@ -261,7 +261,9 @@ loa_base_info = {
 
     # Output catalog extension 2 column names
     'output_cols_ext2': ['LOGMSTAR_IVAR_FASTSPEC',
-                         'LOGMSTAR_FASTPHOT', 'LOGMSTAR_IVAR_FASTPHOT', 'RCHI2_PHOT_FASTPHOT'],
+                         'LOGMSTAR_FASTPHOT', 'LOGMSTAR_IVAR_FASTPHOT', 'RCHI2_PHOT_FASTPHOT',
+                         'LOGMSTAR_CIGALE', 'LOGMSTAR_ERR_CIGALE', 'AGNFRAC_CIGALE', 'CHI2_CIGALE',
+                         'FLAG_MASSPDF_CIGALE'],
 
     # Set cosmology used for CIGALE
     'cigale_cosmo_type': 'DESI_fiducial'
