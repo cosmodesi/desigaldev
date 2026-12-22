@@ -93,6 +93,8 @@ def read_config(config_path: Path | str) -> dict[str, dict[str, SpecProdInfo]]:
         # Casting into a data class also allows us to check all required data is present.
         raise KeyError(f'Required configuration keys were not found in the YAML file.') from e
 
+    logger.debug(config_info)
+
     return config_info
 
 
