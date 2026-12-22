@@ -1,5 +1,7 @@
 unit:
-  LOGMSTAR: 'log(solMass)'
+  LOGMSTAR_FASTSPEC: 'log(solMass)'
+  LOGMSTAR_FASTPHOT: 'log(solMass)'
+  LOGMSTAR_CIGALE: 'log(solMass)'
   FLUX_W1: 'nanomaggy'
   FLUX_W2: 'nanomaggy'
   FLUX_W3: 'nanomaggy'
